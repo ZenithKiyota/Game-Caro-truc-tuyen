@@ -112,6 +112,7 @@ public sealed partial class MainForm
         if (_leaveButton != null) _leaveButton.Enabled = false;
 
         ResetGameView("Đã rời phòng khán giả.");
+        WriteLog("Đã rời phòng khán giả.");
         RefreshConnectionUi();
     }
 
