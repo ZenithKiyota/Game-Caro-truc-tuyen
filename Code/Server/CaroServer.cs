@@ -23,6 +23,7 @@ public sealed partial class CaroServer : IDisposable
     {
         public required TcpClient Client { get; init; }
         public required NetworkStream Stream { get; init; }
+        public object SendGate { get; } = new();
         public string Remote => Client.Client.RemoteEndPoint?.ToString() ?? "?";
         public bool Connected => Client.Connected;
     }
@@ -68,6 +69,8 @@ public sealed partial class CaroServer : IDisposable
     private TcpListener? _listener;
     private Timer? _clock;
     private SqliteConnection? _database;
+    private readonly string _logPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CaroServer", "server.log");
     private int _nextRoomId = 1;
 
     // ---------- Huy: lõi mạng, điều phối, log ----------
@@ -77,146 +80,128 @@ public sealed partial class CaroServer : IDisposable
 
     private void Log(string message)
     {
-        Console.WriteLine($"{DateTimeOffset.Now:O} | {message}");
+        string line = $"{DateTimeOffset.Now:O} | {message}";
+        try { Console.WriteLine(line); } catch (IOException) { }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_logPath)!);
+            lock (_logPath) File.AppendAllText(_logPath, line + Environment.NewLine, Encoding.UTF8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { Console.Error.WriteLine($"{DateTimeOffset.Now:O} | LOG_ERROR | {ex.Message}"); } catch (IOException) { }
+        }
     }
 
     public bool Start(IPAddress address, int port)
     {
-        if (port is < 1 or > 65535) return false;
+        if (port is < 1 or > 65535) { Log($"START_ERROR invalid port={port}"); return false; }
+        if (!OpenDatabase()) return false;
         try
         {
-            if (!OpenDatabase()) return false;
             _listener = new TcpListener(address, port);
             _listener.Start();
             _clock = new Timer(_ => ClockTick(), null, 250, 250);
             Log($"SERVER_START address={address} port={port}");
             return true;
         }
-        catch (Exception error) when (error is SocketException or InvalidOperationException)
+        catch (Exception ex) when (ex is SocketException or InvalidOperationException or UnauthorizedAccessException)
         {
-            Log($"SERVER_START_FAILED error={error.Message}");
-            _listener?.Stop();
-            _listener = null;
+            Log($"START_ERROR {ex.GetType().Name}: {ex.Message}");
+            _listener?.Stop(); _listener = null;
             return false;
         }
     }
 
     public async Task RunAsync(CancellationToken cancel)
     {
-        if (_listener is null) return;
+        TcpListener listener = _listener ?? throw new InvalidOperationException("Server chưa được khởi động.");
         try
         {
             while (!cancel.IsCancellationRequested)
             {
-                var client = await _listener.AcceptTcpClientAsync(cancel);
+                TcpClient client = await listener.AcceptTcpClientAsync(cancel).ConfigureAwait(false);
                 client.NoDelay = true;
-                var connection = new ClientConnection
-                {
-                    Client = client,
-                    Stream = client.GetStream()
-                };
-                Log($"CLIENT_CONNECT remote={connection.Remote}");
+                var connection = new ClientConnection { Client = client, Stream = client.GetStream() };
+                Log($"CLIENT_CONNECTED remote={connection.Remote}");
                 _ = HandleClientAsync(connection, cancel);
             }
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-        {
-        }
-        catch (ObjectDisposedException) when (cancel.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (cancel.IsCancellationRequested) { }
+        catch (SocketException) when (cancel.IsCancellationRequested) { }
     }
 
     private async Task HandleClientAsync(ClientConnection connection, CancellationToken cancel)
     {
-        var buffer = new List<byte>(Protocol.MaxFrameBytes);
-        var readBuffer = new byte[4096];
+        byte[] buffer = new byte[8192];
+        using var frame = new MemoryStream();
         try
         {
             while (!cancel.IsCancellationRequested)
             {
-                var count = await connection.Stream.ReadAsync(readBuffer, cancel);
+                int count = await connection.Stream.ReadAsync(buffer, cancel).ConfigureAwait(false);
                 if (count == 0) break;
-
-                for (var index = 0; index < count; index++)
+                for (int i = 0; i < count; i++)
                 {
-                    var value = readBuffer[index];
-                    if (value == (byte)'\n')
+                    byte b = buffer[i];
+                    if (b == (byte)'\n')
                     {
-                        if (buffer.Count > 0 && buffer[^1] == (byte)'\r') buffer.RemoveAt(buffer.Count - 1);
-                        if (buffer.Count > Protocol.MaxFrameBytes)
-                        {
-                            Error(connection, "Gói tin vượt quá giới hạn 64 KiB.");
-                            return;
-                        }
-
-                        var line = Encoding.UTF8.GetString(buffer.ToArray());
-                        buffer.Clear();
-                        if (string.IsNullOrWhiteSpace(line)) continue;
+                        byte[] bytes = frame.ToArray(); frame.SetLength(0);
+                        int length = bytes.Length > 0 && bytes[^1] == (byte)'\r' ? bytes.Length - 1 : bytes.Length;
+                        if (length == 0) { Error(connection, "Gói tin rỗng."); continue; }
                         try
                         {
-                            if (JsonNode.Parse(line) is not JsonObject message)
+                            using JsonDocument doc = JsonDocument.Parse(bytes.AsMemory(0, length));
+                            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException();
+                            JsonObject? msg = JsonNode.Parse(bytes.AsSpan(0, length)) as JsonObject;
+                            if (msg is null) throw new JsonException();
+                            try
                             {
-                                Error(connection, "JSON không hợp lệ.");
-                                continue;
+                                lock (_gate) Process(connection, msg);
                             }
-
-                            lock (_gate) Process(connection, message);
+                            catch (Exception ex)
+                            {
+                                Log($"CLIENT_PROCESS_ERROR remote={connection.Remote} error={ex.Message}");
+                                Error(connection, "Lỗi xử lý yêu cầu.");
+                            }
                         }
-                        catch (JsonException)
-                        {
-                            Error(connection, "JSON không hợp lệ.");
-                        }
+                        catch (JsonException) { Error(connection, "JSON không hợp lệ."); }
+                        continue;
                     }
-                    else
+                    if (frame.Length >= Protocol.MaxFrameBytes)
                     {
-                        buffer.Add(value);
-                        if (buffer.Count > Protocol.MaxFrameBytes)
-                        {
-                            Error(connection, "Gói tin vượt quá giới hạn 64 KiB.");
-                            return;
-                        }
+                        Error(connection, "Gói tin vượt quá giới hạn 64 KiB.");
+                        return;
                     }
+                    frame.WriteByte(b);
                 }
             }
         }
-        catch (IOException)
-        {
-        }
-        catch (SocketException)
-        {
-        }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        catch (IOException ex) { Log($"CLIENT_IO_ERROR remote={connection.Remote} error={ex.Message}"); }
+        catch (SocketException ex) { Log($"CLIENT_SOCKET_ERROR remote={connection.Remote} error={ex.Message}"); }
         finally
         {
             lock (_gate) Disconnected(connection);
-            connection.Client.Close();
+            connection.Client.Dispose();
         }
     }
 
     private string? UserOf(ClientConnection connection)
     {
-        return _sessions.Values.FirstOrDefault(session => ReferenceEquals(session.Connection, connection))?.Name;
+        foreach (var pair in _sessions)
+            if (ReferenceEquals(pair.Value.Connection, connection)) return pair.Key;
+        return null;
     }
 
     private void Process(ClientConnection connection, JsonObject msg)
     {
-        var type = msg["type"]?.GetValue<string>();
-        if (type == Msg.Hello)
-        {
-            Hello(connection, msg);
-            return;
-        }
-
-        var me = UserOf(connection);
-        if (me is null)
-        {
-            Error(connection, "Cần đăng nhập trước.");
-            return;
-        }
-
+        if (msg["type"] is not JsonValue typeValue || !typeValue.TryGetValue(out string? type) || string.IsNullOrWhiteSpace(type))
+        { Error(connection, "Thiếu trường type hợp lệ."); return; }
+        if (type == Msg.Hello) { Hello(connection, msg); return; }
+        string? me = UserOf(connection);
+        if (me is null) { Error(connection, "Cần đăng nhập trước."); return; }
         switch (type)
         {
             case Msg.ListUsers: BroadcastUsers(); break;
@@ -233,19 +218,16 @@ public sealed partial class CaroServer : IDisposable
 
     private void Send(ClientConnection? connection, JsonObject msg)
     {
-        if (connection is null || !connection.Connected) return;
+        if (connection is null || !connection.Client.Connected) return;
         try
         {
-            var payload = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(msg) + "\n");
-            lock (connection) connection.Stream.Write(payload, 0, payload.Length);
+            byte[] payload = Encoding.UTF8.GetBytes(msg.ToJsonString() + "\n");
+            lock (connection.SendGate) connection.Stream.Write(payload, 0, payload.Length);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
         {
-            connection.Client.Close();
-        }
-        catch (SocketException)
-        {
-            connection.Client.Close();
+            Log($"SEND_ERROR remote={connection.Remote} error={ex.Message}");
+            try { connection.Client.Dispose(); } catch (SocketException) { }
         }
     }
 
@@ -262,35 +244,39 @@ public sealed partial class CaroServer : IDisposable
 
     private void ClockTick()
     {
-        lock (_gate)
+        try
         {
-            var now = NowMs();
-            ExpireInvites(now);
-            foreach (var room in _rooms.Values.ToArray())
+            lock (_gate)
             {
-                CheckReconnectGrace(room, now);
-                CheckTurnTimeout(room, now);
-                if (!room.Active && room.EndedAt > 0 && now - room.EndedAt > 5 * 60_000)
-                    _rooms.Remove(room.Id);
+                long now = NowMs();
+                ExpireInvites(now);
+                foreach (Room room in _rooms.Values.ToArray())
+                {
+                    if (!room.Active)
+                    {
+                        if (now - room.EndedAt >= 5 * 60_000) _rooms.Remove(room.Id);
+                        continue;
+                    }
+                    if (CheckReconnectGrace(room, now)) continue;
+                    CheckTurnTimeout(room, now);
+                }
+                RemoveExpiredSessions(now);
             }
-            RemoveExpiredSessions(now);
         }
+        catch (Exception ex) { Log($"CLOCK_ERROR {ex.GetType().Name}: {ex.Message}"); }
     }
 
     public void Dispose()
     {
-        _clock?.Dispose();
-        _clock = null;
-        _listener?.Stop();
-        _listener = null;
+        _clock?.Dispose(); _clock = null;
+        _listener?.Stop(); _listener = null;
         lock (_gate)
         {
-            foreach (var session in _sessions.Values)
-                session.Connection?.Client.Close();
+            foreach (Session session in _sessions.Values)
+                try { session.Connection?.Client.Dispose(); } catch (SocketException) { }
             _sessions.Clear();
-            _rooms.Clear();
+            _database?.Dispose(); _database = null;
         }
-        _database?.Dispose();
-        _database = null;
+        Log("SERVER_STOP");
     }
 }

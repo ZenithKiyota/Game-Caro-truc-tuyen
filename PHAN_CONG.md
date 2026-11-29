@@ -2,11 +2,13 @@
 
 > Nguyên tắc: **mỗi người làm trọn một tính năng cả Server lẫn Client** và chỉ sửa file mình sở hữu, nên 6 người làm song song mà ít conflict.
 
+> **Bảng online (bản chính, cập nhật trạng thái và test case hằng tuần):** [Google Sheets – UDM_16 Phân công & Test case](https://docs.google.com/spreadsheets/d/1p3Y53-S2SX1qd8Tqte2zXHcZ4ZW_oZXrQpgQfW0jeuU/edit) — gồm các trang Phân công, Yêu cầu → Người, Tiến độ, Test case (theo mẫu của GV), Tổng hợp. Bản sao Excel: `Extra/PhanCong_UDM16.xlsx`.
+
 ## 1. Bảng phân công
 
 | #   | Thành viên            | Vai trò / tính năng                                                                        | File sở hữu (Server)                                                      | File sở hữu (Client)                                              | Tài liệu, kiểm thử                                                                                                      |
 | --- | --------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Nguyễn Đức Huy**    | Trưởng nhóm. Lõi Server: TCP, framing NDJSON, điều phối message, log, clock                | `Code/Server/CaroServer.cs`, `Program.cs`, `CaroServer.csproj`, `CaroOnline.slnx` | –                                                                 | Review/merge PR, stress & performance test (`Extra/tests/performance_*.py`), mục **Kiến trúc + Protocol** trong báo cáo |
+| 1   | **Nguyễn Đức Huy**    | Trưởng nhóm. Lõi Server: TCP, framing NDJSON, điều phối message, log, clock                | `Code/Server/CaroServer.cs`, `Program.cs`, `CaroServer.csproj`, `CaroOnline.slnx` | –                                                                 | Review/merge PR, stress & performance test (`Extra/tests/LoadTest/`), mục **Kiến trúc + Protocol** trong báo cáo |
 | 2   | **Trần Đức Toàn**     | Lõi Client: khung giao diện, kết nối IP/Port, trạng thái kết nối, auto-reconnect, nhật ký  | –                                                                         | `Code/Client/MainForm.cs`, `Program.cs`, `CaroClient.csproj` | Mục **Thiết kế GUI**, **ghép file DOCX** báo cáo                                                                        |
 | 3   | **Hứa Hồng Tiến**     | Luật chơi: kiểm tra nước đi, thắng/thua/hòa, giới hạn 30 giây/lượt                         | `Code/Server/GameHandler.cs`                                             | `GamePanel.cs`, `BoardControl.cs`                             | Mục **Luật chơi**, ghép **file test case** (theo mẫu sheet)                                                             |
 | 4   | **Hồ Thanh Anh Minh** | Sảnh: danh sách online, gửi/chấp nhận/từ chối lời mời, tạo nhiều phòng đồng thời           | `Code/Server/LobbyHandler.cs`                                            | `LobbyPanel.cs`                                                  | Mục **Hướng dẫn chạy**, **README.md**, quay **video demo**                                                              |
@@ -33,18 +35,20 @@ Server là `partial class CaroServer`, Client là `partial class MainForm`: mỗ
 
 Yêu cầu chung của môn: log Server (Huy), timeout (Huy/Phát), validate dữ liệu và trả lỗi rõ ràng (ai sở hữu handler nào thì tự validate handler đó), GUI không treo và có trạng thái kết nối (Toàn).
 
-## 3. Test case mỗi người tự viết và chạy
+## 3. Kế hoạch test của từng người (chưa phải kết quả)
 
-Ghi theo mẫu sheet test (No, Name/Screen, Description, Input/Scenario, Expected Result, Test Result 1–3, Stage, Proof). Mỗi case cần log, ảnh hoặc video làm bằng chứng.
+Đây là **việc cần test**, không phải test đã chạy. Chỉ khi chạy thật và có kết quả mới thêm vào trang **Test case** của Google Sheets (đánh số TC tiếp theo), theo mẫu của GV: No, Name/Screen, Description, Input/Scenario, Expected Result, Test Result 1–3, Stage, Proof. Mỗi case cần log, ảnh hoặc video làm bằng chứng, lưu vào `Extra/results/`.
 
-| Người | Mã       | Nội dung chính                                                                                                                                                                    |
-| ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Huy   | TC_01–05 | Kết nối nhiều client; JSON sai; gói > 64 KiB; gói bị chia/gộp; Server không sập khi client ngắt đột ngột; **stress/performance ≥ 2 mức tải** (5/20/50 client)                     |
-| Toàn  | TC_06–09 | Đổi IP/Port; trạng thái đang kết nối/thành công/thất bại; Server tắt đột ngột thì Client không crash; Client tự kết nối lại                                                       |
-| Tiến  | TC_10–16 | Đánh sai lượt; ô đã có quân; ô ngoài bàn; thắng ngang/dọc/chéo; hòa; hết 30 giây                                                                                                  |
-| Minh  | TC_17–22 | Danh sách online cập nhật; mời → chấp nhận; mời → từ chối; mời người đang bận; lời mời hết hạn 60 giây; 2 phòng chạy đồng thời                                                    |
-| Tú    | TC_23–28 | Danh sách phòng; khán giả vào giữa trận nhận snapshot; nhận cập nhật realtime; khán giả gửi `move` giả bằng script thì bị từ chối; rời phòng thì trận vẫn chạy; khán giả mất mạng |
-| Phát  | TC_29–34 | Tên không hợp lệ/trùng; reconnect trong 90 giây; quá 90 giây bị xử thua; token sai; lịch sử còn sau khi khởi động lại Server; xem lịch sử                                         |
+| Người | Cần test                                                                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Huy   | Kết nối nhiều client; JSON sai; gói > 64 KiB; gói bị chia/gộp; Server không sập khi client ngắt đột ngột; **stress/performance ≥ 2 mức tải** (5/20/50 client)                     |
+| Toàn  | Đổi IP/Port; trạng thái đang kết nối/thành công/thất bại; Server tắt đột ngột thì Client không crash; Client tự kết nối lại                                                       |
+| Tiến  | Đánh sai lượt; ô đã có quân; ô ngoài bàn; thắng ngang/dọc/chéo; hòa; hết 30 giây                                                                                                  |
+| Minh  | Danh sách online cập nhật; mời → chấp nhận; mời → từ chối; mời người đang bận; lời mời hết hạn 60 giây; 2 phòng chạy đồng thời                                                    |
+| Tú    | Danh sách phòng; khán giả vào giữa trận nhận snapshot; nhận cập nhật realtime; khán giả gửi `move` giả bằng script thì bị từ chối; rời phòng thì trận vẫn chạy; khán giả mất mạng |
+| Phát  | Tên không hợp lệ/trùng; reconnect trong 90 giây; quá 90 giây bị xử thua; token sai; lịch sử còn sau khi khởi động lại Server; xem lịch sử                                         |
+
+Đến 04/11/2026 chưa có test case nào được thành viên chạy thực tế.
 
 Script test tự động đặt ở `Extra/tests/`, mỗi người một file `test_<tính năng>.py`.
 
