@@ -156,7 +156,15 @@ public sealed partial class CaroServer : IDisposable
                             if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException();
                             JsonObject? msg = JsonNode.Parse(bytes.AsSpan(0, length)) as JsonObject;
                             if (msg is null) throw new JsonException();
-                            lock (_gate) Process(connection, msg);
+                            try
+                            {
+                                lock (_gate) Process(connection, msg);
+                            }
+                            catch (Exception ex)
+                            {
+                                Log($"CLIENT_PROCESS_ERROR remote={connection.Remote} error={ex.Message}");
+                                Error(connection, "Lỗi xử lý yêu cầu.");
+                            }
                         }
                         catch (JsonException) { Error(connection, "JSON không hợp lệ."); }
                         continue;
