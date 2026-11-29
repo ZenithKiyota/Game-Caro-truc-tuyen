@@ -136,6 +136,7 @@ public sealed partial class CaroServer
             O = o,
             StartedAt = now,
             Deadline = now + Protocol.TurnSeconds * 1000L,
+            LastBroadcastSecond = Protocol.TurnSeconds, // snapshot vừa gửi đã là 30s, tránh đồng hồ gửi trùng
         };
         _rooms.Add(room.Id, room);
         foreach (string name in new[] { x, o })
