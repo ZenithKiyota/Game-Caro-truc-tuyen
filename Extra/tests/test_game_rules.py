@@ -1,7 +1,7 @@
-"""Kiểm thử luật chơi Caro qua TCP/NDJSON: TC_29 đến TC_35.
+"""Kiểm thử luật chơi Caro qua TCP/NDJSON: TC_33 đến TC_39.
 
 Chạy Server trước, sau đó:
-    python3 Extra/tests/test_game_rules_tc29.py --host 127.0.0.1 --port 45454
+    python3 Extra/tests/test_game_rules.py --host 127.0.0.1 --port 45454
 """
 
 from __future__ import annotations
@@ -68,8 +68,8 @@ def unique_name(prefix: str) -> str:
 
 
 def start_match(host: str, port: int) -> tuple[Client, Client, int]:
-    x = Client(host, port, unique_name("TC29X"))
-    o = Client(host, port, unique_name("TC29O"))
+    x = Client(host, port, unique_name("TC33X"))
+    o = Client(host, port, unique_name("TC33O"))
     try:
         x.send("hello", name=x.name, token="")
         o.send("hello", name=o.name, token="")
@@ -125,7 +125,7 @@ def close_match(x: Client, o: Client) -> None:
     o.close()
 
 
-def tc29_wrong_turn(host: str, port: int) -> None:
+def tc33_wrong_turn(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         move(o, room, 0, 0)
@@ -134,7 +134,7 @@ def tc29_wrong_turn(host: str, port: int) -> None:
         close_match(x, o)
 
 
-def tc30_occupied_cell(host: str, port: int) -> None:
+def tc34_occupied_cell(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         move(x, room, 0, 0)
@@ -145,7 +145,7 @@ def tc30_occupied_cell(host: str, port: int) -> None:
         close_match(x, o)
 
 
-def tc31_out_of_board(host: str, port: int) -> None:
+def tc35_out_of_board(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         move(x, room, -1, 0)
@@ -156,7 +156,7 @@ def tc31_out_of_board(host: str, port: int) -> None:
         close_match(x, o)
 
 
-def tc32_win_directions(host: str, port: int) -> None:
+def tc36_win_directions(host: str, port: int) -> None:
     directions = (
         [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2), (1, 2), (0, 3), (1, 3), (0, 4)],
         [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1), (4, 0)],
@@ -172,7 +172,7 @@ def tc32_win_directions(host: str, port: int) -> None:
             close_match(x, o)
 
 
-def tc33_draw(host: str, port: int) -> None:
+def tc37_draw(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         groups = [[], []]
@@ -189,7 +189,7 @@ def tc33_draw(host: str, port: int) -> None:
         close_match(x, o)
 
 
-def tc34_timeout(host: str, port: int) -> None:
+def tc38_timeout(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         deadline = time.monotonic() + TURN_SECONDS + 5
@@ -203,7 +203,7 @@ def tc34_timeout(host: str, port: int) -> None:
         close_match(x, o)
 
 
-def tc35_win_after_valid_moves(host: str, port: int) -> None:
+def tc39_win_after_valid_moves(host: str, port: int) -> None:
     x, o, room = start_match(host, port)
     try:
         result = play(x, o, room, [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2), (1, 2), (0, 3), (1, 3), (0, 4)])
@@ -214,13 +214,13 @@ def tc35_win_after_valid_moves(host: str, port: int) -> None:
 
 
 TESTS: list[tuple[str, Callable[[str, int], None]]] = [
-    ("TC_29 sai lượt", tc29_wrong_turn),
-    ("TC_30 ô đã có quân", tc30_occupied_cell),
-    ("TC_31 ô ngoài bàn", tc31_out_of_board),
-    ("TC_32 thắng ngang/dọc/chéo", tc32_win_directions),
-    ("TC_33 hòa", tc33_draw),
-    ("TC_34 hết 30 giây", tc34_timeout),
-    ("TC_35 thắng sau nước hợp lệ", tc35_win_after_valid_moves),
+    ("TC_33 sai lượt", tc33_wrong_turn),
+    ("TC_34 ô đã có quân", tc34_occupied_cell),
+    ("TC_35 ô ngoài bàn", tc35_out_of_board),
+    ("TC_36 thắng ngang/dọc/chéo", tc36_win_directions),
+    ("TC_37 hòa", tc37_draw),
+    ("TC_38 hết 30 giây", tc38_timeout),
+    ("TC_39 thắng sau nước hợp lệ", tc39_win_after_valid_moves),
 ]
 
 
