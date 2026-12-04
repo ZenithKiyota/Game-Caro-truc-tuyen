@@ -94,10 +94,10 @@ git push -u origin feature/<nhánh-của-mình>
 
 ## 6. Checklist yêu cầu chung trước khi nộp
 
-- [ ] Repo có `Code/`, `DOCX/`, `Extra/`, `PPTX/`, `README.md`, `.gitignore`
-- [ ] README: tên + mã đề tài, thành viên, kiến trúc, môi trường, cấu hình, hướng dẫn chạy, **link video**
-- [ ] IP/Port cấu hình được, Server và Client là 2 tiến trình riêng
-- [ ] Server validate dữ liệu, trả lỗi rõ ràng; ghi log kết nối, ngắt kết nối, lỗi, thao tác chính
-- [ ] Xử lý ngắt kết nối đột ngột; timeout cho các thao tác chờ
-- [ ] Functional test đủ chức năng, test dữ liệu sai, test mất kết nối, stress/performance ≥ 2 mức tải
-- [ ] Báo cáo có: mục tiêu, phạm vi, kiến trúc, protocol, message, GUI, phân công, hướng dẫn, kiểm thử, kết quả, hạn chế
+- [x] Repo có `Code/`, `DOCX/`, `Extra/`, `PPTX/`, `README.md`, `.gitignore`
+- [x] README: tên + mã đề tài, thành viên, kiến trúc, môi trường, cấu hình, hướng dẫn chạy, **link video**
+- [x] IP/Port cấu hình được, Server và Client là 2 tiến trình riêng
+- [x] Server validate dữ liệu, trả lỗi rõ ràng; ghi log kết nối, ngắt kết nối, lỗi, thao tác chính
+- [x] Xử lý ngắt kết nối đột ngột; timeout cho các thao tác chờ
+- [x] Functional test đủ chức năng, test dữ liệu sai, test mất kết nối, stress/performance ≥ 2 mức tải
+- [x] Báo cáo có: mục tiêu, phạm vi, kiến trúc, protocol, message, GUI, phân công, hướng dẫn, kiểm thử, kết quả, hạn chế

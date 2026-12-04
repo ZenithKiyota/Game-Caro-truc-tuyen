@@ -5,6 +5,7 @@ Game Caro nhiều người chơi qua Server, hỗ trợ phòng đấu, khán gi�
 
 - **Mã đề tài:** UDM_16
 - **Repo:** https://github.com/ZenithKiyota/Game-Caro-truc-tuyen
+- **Video demo:** https://youtu.be/PhlljRk18dA
 
 ## Danh sách thành viên
 
@@ -117,4 +118,4 @@ Test case và kết quả ghi trong trang **Test case** của bảng Google Shee
 
 ## Video demo
 
-_(cập nhật link sau)_
+Video demo các chức năng của nhóm: https://youtu.be/PhlljRk18dA
