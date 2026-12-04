@@ -52,22 +52,22 @@ public sealed class BoardControl : Control
 
         var radius = Math.Max(4f, cell * 0.36f);
         for (var row = 0; row < Protocol.BoardSize; row++)
-        for (var col = 0; col < Protocol.BoardSize; col++)
-        {
-            var value = row < _board.Length && _board[row].Length == Protocol.BoardSize
-                ? _board[row][col] : '.';
-            var centerX = left + col * cell;
-            var centerY = top + row * cell;
-            if (value == 'X')
+            for (var col = 0; col < Protocol.BoardSize; col++)
             {
-                e.Graphics.DrawLine(xPen, centerX - radius, centerY - radius, centerX + radius, centerY + radius);
-                e.Graphics.DrawLine(xPen, centerX + radius, centerY - radius, centerX - radius, centerY + radius);
+                var value = row < _board.Length && _board[row].Length == Protocol.BoardSize
+                    ? _board[row][col] : '.';
+                var centerX = left + col * cell;
+                var centerY = top + row * cell;
+                if (value == 'X')
+                {
+                    e.Graphics.DrawLine(xPen, centerX - radius, centerY - radius, centerX + radius, centerY + radius);
+                    e.Graphics.DrawLine(xPen, centerX + radius, centerY - radius, centerX - radius, centerY + radius);
+                }
+                else if (value == 'O')
+                {
+                    e.Graphics.DrawEllipse(oPen, centerX - radius, centerY - radius, radius * 2, radius * 2);
+                }
             }
-            else if (value == 'O')
-            {
-                e.Graphics.DrawEllipse(oPen, centerX - radius, centerY - radius, radius * 2, radius * 2);
-            }
-        }
 
         if (_lastRow >= 0 && _lastRow < Protocol.BoardSize && _lastCol >= 0 && _lastCol < Protocol.BoardSize)
         {

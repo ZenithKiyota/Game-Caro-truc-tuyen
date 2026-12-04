@@ -29,7 +29,7 @@ public sealed partial class MainForm
 
     private void ApplySnapshot(JsonObject msg)
     {
-         if (!TryGetInt(msg, "room", out var roomId) || msg["board"] is not JsonArray boardJson)
+        if (!TryGetInt(msg, "room", out var roomId) || msg["board"] is not JsonArray boardJson)
             return;
 
         var x = msg["x"]?.GetValue<string>() ?? "X";
